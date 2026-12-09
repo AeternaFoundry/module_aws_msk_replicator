@@ -5,9 +5,20 @@ Required:
     - replicator_name
     - service_execution_role_arn
     - kafka_cluster (block):
-        - amazon_msk_cluster (required, block):
+        - amazon_msk_cluster (optional, block):
             - msk_cluster_arn (required)
-        - vpc_config (required, block):
+        - apache_kafka_cluster (optional, block):
+            - apache_kafka_cluster_id (required)
+            - bootstrap_broker_string (required)
+        - client_authentication (optional, block):
+            - mtls (optional, block):
+                - secret_arn (required)
+            - sasl_scram (optional, block):
+                - mechanism (required)
+                - secret_arn (required)
+        - encryption_in_transit (optional, block):
+            - root_ca_certificate (required)
+        - vpc_config (optional, block):
             - security_groups_ids (optional)
             - subnet_ids (required)
     - replication_info_list (block):
@@ -17,9 +28,11 @@ Required:
             - consumer_groups_to_replicate (required)
             - detect_and_copy_new_consumer_groups (optional)
             - synchronise_consumer_group_offsets (optional)
-        - source_kafka_cluster_arn (required)
+        - source_kafka_cluster_arn (optional)
+        - source_kafka_cluster_id (optional)
         - target_compression_type (required)
-        - target_kafka_cluster_arn (required)
+        - target_kafka_cluster_arn (optional)
+        - target_kafka_cluster_id (optional)
         - topic_replication (required, block):
             - copy_access_control_lists_for_topics (optional)
             - copy_topic_configurations (optional)
@@ -47,6 +60,10 @@ Optional:
                 - bucket (optional)
                 - enabled (required)
                 - prefix (optional)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -57,13 +74,29 @@ EOT
     tags                       = optional(map(string))
     tags_all                   = optional(map(string))
     kafka_cluster = list(object({
-      amazon_msk_cluster = object({
+      amazon_msk_cluster = optional(object({
         msk_cluster_arn = string
-      })
-      vpc_config = object({
+      }))
+      apache_kafka_cluster = optional(object({
+        apache_kafka_cluster_id = string
+        bootstrap_broker_string = string
+      }))
+      client_authentication = optional(object({
+        mtls = optional(object({
+          secret_arn = string
+        }))
+        sasl_scram = optional(object({
+          mechanism  = string
+          secret_arn = string
+        }))
+      }))
+      encryption_in_transit = optional(object({
+        root_ca_certificate = string
+      }))
+      vpc_config = optional(object({
         security_groups_ids = optional(set(string))
         subnet_ids          = set(string)
-      })
+      }))
     }))
     replication_info_list = object({
       consumer_group_replication = list(object({
@@ -73,9 +106,11 @@ EOT
         detect_and_copy_new_consumer_groups = optional(bool)
         synchronise_consumer_group_offsets  = optional(bool)
       }))
-      source_kafka_cluster_arn = string
+      source_kafka_cluster_arn = optional(string)
+      source_kafka_cluster_id  = optional(string)
       target_compression_type  = string
-      target_kafka_cluster_arn = string
+      target_kafka_cluster_arn = optional(string)
+      target_kafka_cluster_id  = optional(string)
       topic_replication = list(object({
         copy_access_control_lists_for_topics = optional(bool)
         copy_topic_configurations            = optional(bool)
@@ -107,6 +142,11 @@ EOT
         }))
       }))
     }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      update = optional(string)
+    }))
   }))
   validation {
     condition = alltrue([
@@ -132,6 +172,6 @@ EOT
     ])
     error_message = "Each topic_replication list must contain at least 1 items"
   }
-  # Note: 7 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 11 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
